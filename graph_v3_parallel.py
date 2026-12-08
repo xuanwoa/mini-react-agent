@@ -76,7 +76,9 @@ def fake_check_order(order_id):
 def classify(state):
     classifier = llm.with_structured_output(RouteDecision)
     decision = classifier.invoke(
-        f"判断用户问题需要查什么。问题：{state['question']}")
+        "判断用户问题需要查什么。规则：提到订单号、物流、到哪了 → needs_order=True；"
+        "提到退货、退款、换货、运费、保修、政策 → needs_policy=True；"
+        "两个都提到就两个都 True。问题：" + state["question"])
     logger.debug(f"节点 classify：needs_order={decision.needs_order}，"
                  f"needs_policy={decision.needs_policy}，order_id={decision.order_id}")
     return {"needs_order": decision.needs_order,
