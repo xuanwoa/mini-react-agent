@@ -87,17 +87,30 @@ main_agent = create_agent(
     system_prompt="你是商家客服，收到问题后决定调用哪个专员；只根据专员回来的结果回答，不要编造",
 )
 
+# 对照开关：True 跑一遍，False 再跑一遍，看子 agent 的行有没有了。
+# 注意：开关不只是“多不多一个 namespace”——它改了 stream 吐出来的形状：
+#   True 时每项是 (namespace, chunk)，要两个变量接；
+#   False 时每项只有 chunk，一个变量接。只改 True/False 不改循环，就会报
+#   ValueError: not enough values to unpack (expected 2, got 1)。
+SUBGRAPHS = True
+
 if __name__ == "__main__":
     question = "订单 20261116001 退了怎么办？"
-    logger.debug(f"问题：{question}")
+    logger.debug(f"问题：{question}（subgraphs={SUBGRAPHS}）")
     # subgraphs=True 是这行唯一的关键：打开它，子 agent 的 updates 才会流出来，
     # 每个 chunk 前面多一个 namespace，告诉你它是谁的。
-    for namespace, chunk in main_agent.stream(
+    stream = main_agent.stream(
         {"messages": [{"role": "user", "content": question}]},
         stream_mode="updates",
-        subgraphs=True,
-    ):
-        who = "[主 agent]" if not namespace else f"[子 agent {namespace}]"
+        subgraphs=SUBGRAPHS,
+    )
+    for item in stream:
+        if SUBGRAPHS:
+            namespace, chunk = item
+            who = "[主 agent]" if not namespace else f"[子 agent {namespace}]"
+        else:
+            chunk = item
+            who = "[主 agent]"
         for node_name, data in chunk.items():
             messages = data.get("messages", []) if isinstance(data, dict) else []
             last = messages[-1] if messages else None
